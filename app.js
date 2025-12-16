@@ -26,7 +26,7 @@ document.addEventListener('DOMContentLoaded', function() {
 });
 
 // 处理激活码验证
-function handleStartTest() {
+async function handleStartTest() {
     const code = document.getElementById('codeInput').value.trim();
     const errorMsg = document.getElementById('errorMsg');
     
@@ -37,7 +37,18 @@ function handleStartTest() {
         return;
     }
     
-    const result = validateCode(code);
+    // 显示加载状态
+    const startBtn = document.getElementById('startBtn');
+    const originalText = startBtn.innerHTML;
+    startBtn.disabled = true;
+    startBtn.innerHTML = '<span>验证中...</span>';
+    
+    const result = await validateCode(code);
+    
+    // 恢复按钮状态
+    startBtn.disabled = false;
+    startBtn.innerHTML = originalText;
+    
     if (!result.valid) {
         showError(result.message);
         return;
