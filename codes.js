@@ -16,15 +16,34 @@ async function validateCode(code) {
         const data = await response.json();
         
         if (data.success && data.valid) {
-            // 检查激活码是否已被使用
-            const usedCodes = JSON.parse(localStorage.getItem('usedCodes') || '[]');
+            // 检查激活码的激活状态
+            const codeActivationData = JSON.parse(localStorage.getItem('codeActivationData') || '{}');
             const upperCode = code.trim().toUpperCase();
             
-            if (usedCodes.includes(upperCode)) {
-                return { valid: false, message: "⚠️ 此激活码已被使用" };
+            if (codeActivationData[upperCode]) {
+                // 激活码已被激活，检查是否在24小时有效期内
+                const firstUsedTime = codeActivationData[upperCode];
+                const now = Date.now();
+                const hoursPassed = (now - firstUsedTime) / (1000 * 60 * 60);
+                
+                if (hoursPassed >= 24) {
+                    // 超过24小时，激活码已永久失效
+                    return { 
+                        valid: false, 
+                        message: '⚠️ 此激活码已过期（有效期24小时）' 
+                    };
+                } else {
+                    // 在24小时内，可以继续使用
+                    const hoursRemaining = Math.ceil(24 - hoursPassed);
+                    return { 
+                        valid: true, 
+                        message: `✅ 验证成功（剩余有效期：${hoursRemaining}小时）` 
+                    };
+                }
             }
             
-            return { valid: true, message: "✅ 验证成功" };
+            // 首次使用，验证成功
+            return { valid: true, message: '✅ 验证成功（激活码有效期24小时）' };
         } else {
             return { valid: false, message: data.message || "❌ 激活码无效" };
         }
@@ -34,10 +53,14 @@ async function validateCode(code) {
     }
 }
 
-// 标记激活码为已使用
+// 记录激活码首次使用时间（从首次使用开始计算24小时有效期）
 function markCodeAsUsed(code) {
     const upperCode = code.trim().toUpperCase();
-    const usedCodes = JSON.parse(localStorage.getItem('usedCodes') || '[]');
-    usedCodes.push(upperCode);
-    localStorage.setItem('usedCodes', JSON.stringify(usedCodes));
+    const codeActivationData = JSON.parse(localStorage.getItem('codeActivationData') || '{}');
+    
+    // 只在首次使用时记录时间戳
+    if (!codeActivationData[upperCode]) {
+        codeActivationData[upperCode] = Date.now(); // 记录首次激活时间
+        localStorage.setItem('codeActivationData', JSON.stringify(codeActivationData));
+    }
 }
